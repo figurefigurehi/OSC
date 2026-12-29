@@ -1,0 +1,7 @@
+name: Orbital
+version: 1.0.0
+main: dev.orbital.OrbitalPlugin
+api-version: '1.21.11'
+permissions:
+  orbital.use:
+    default: true
