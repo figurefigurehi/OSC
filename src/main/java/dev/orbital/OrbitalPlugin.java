@@ -38,7 +38,7 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFish(PlayerFishEvent event) {
         Player player = event.getPlayer();
         EquipmentSlot hand = event.getHand();
@@ -54,8 +54,9 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         // the player pulled the rod in
         BukkitRunnable cast = casts.remove(player.getUniqueId());
         if (cast != null) cast.cancel();
-        ItemStack rod = hand != null ? player.getInventory().getItem(hand) : player.getInventory().getItemInMainHand();
-        if (rod.getType() != Material.FISHING_ROD) rod = player.getInventory().getItemInOffHand();
+        EquipmentSlot slot = hand != null ? hand : EquipmentSlot.HAND;
+        if (player.getInventory().getItem(slot).getType() != Material.FISHING_ROD) slot = EquipmentSlot.OFF_HAND;
+        ItemStack rod = player.getInventory().getItem(slot);
         if (rod.getType() != Material.FISHING_ROD) return;
         String shot = rod.getItemMeta().getPersistentDataContainer().get(shotKey, PersistentDataType.STRING);
         if (shot == null || !fire(player, shot)) return;
@@ -63,6 +64,10 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         ItemMeta meta = rod.getItemMeta();
         meta.getPersistentDataContainer().remove(shotKey);
         rod.setItemMeta(meta);
+        // replace the normal reel-in wear, so a shot costs 4 and not 4 plus vanilla's
+        event.setCancelled(true);
+        event.getHook().remove();
+        player.damageItemStack(slot, 4);
     }
 
     /** Watches one cast. The rod is charged if the line snaps while the hook sits on a trigger. */
