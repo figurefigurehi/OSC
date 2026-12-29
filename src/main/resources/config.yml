@@ -1,9 +1,10 @@
-# how many blocks above the target the TNT appears
+# how many blocks above the target the nuke appears
 drop-height: 65
 # how far you can aim
 range: 250
 nuke:
   rings: 9
-  ring-gap: 1     # blocks between rings
-  tnt-gap: 1    # blocks between TNT on a ring
-  centre-tnt: 30
+  ring-gap: 5     # blocks between rings (outer radius = rings x gap)
+stab:
+  above-target: 20 # how far the line sticks up above the block you aimed at
+  tnt-gap: 1      # blocks between TNT in the line
