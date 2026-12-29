@@ -3,7 +3,6 @@ package dev.orbital;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -179,47 +178,42 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         });
     }
 
-    /** A centre charge plus rings that spread out on the way down and land exactly on their circle. */
+    /** One centre TNT and evenly spaced rings, spreading out together as a flat disc. */
     private void nuke(Player player, Block target) {
         World world = target.getWorld();
         Location centre = target.getLocation().add(0.5, 1, 0.5);
-        Location top = centre.clone().add(0, getConfig().getDouble("drop-height"), 0);
+        Location top = centre.clone().add(0, getConfig().getDouble("drop-height", 65), 0);
 
-        for (int i = 0; i < getConfig().getInt("nuke.centre-tnt"); i++) {
-            tnt(player, top, new Vector(), fallTicks(top.getY() - centre.getY()));
-        }
-        double ringGap = getConfig().getDouble("nuke.ring-gap", 6);
-        double tntGap = Math.max(1, getConfig().getDouble("nuke.tnt-gap", 2.5));
-        for (int ring = 1; ring <= getConfig().getInt("nuke.rings"); ring++) {
+        int fall = fallTicks(top.getY() - centre.getY());
+        // horizontal distance covered = speed * (1 - 0.98^ticks) / 0.02
+        double reach = (1 - Math.pow(0.98, fall)) / 0.02;
+        tnt(player, top, new Vector(), fall);
+
+        int rings = getConfig().getInt("nuke.rings", 9);
+        double ringGap = getConfig().getDouble("nuke.ring-gap", 5);
+        for (int ring = 1; ring <= rings; ring++) {
             double radius = ring * ringGap;
-            int count = (int) Math.ceil(2 * Math.PI * radius / tntGap);
+            int count = 16 + 5 * ring; // 21 on the inner ring up to 61 on the ninth
             for (int i = 0; i < count; i++) {
                 double angle = 2 * Math.PI * i / count;
                 double x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+                // each one goes off when it reaches the ground under its own spot
                 int ground = world.getHighestBlockYAt((int) Math.floor(centre.getX() + x),
                         (int) Math.floor(centre.getZ() + z)) + 1;
-                int ticks = fallTicks(top.getY() - Math.min(ground, top.getY() - 1));
-                // horizontal distance covered = speed * (1 - 0.98^ticks) / 0.02
-                double reach = (1 - Math.pow(0.98, ticks)) / 0.02;
-                tnt(player, top, new Vector(x / reach, 0, z / reach), ticks);
+                int fuse = fallTicks(top.getY() - Math.min(ground, top.getY() - 1));
+                tnt(player, top, new Vector(x / reach, 0, z / reach), fuse);
             }
         }
     }
 
-    /** A narrow shot that drills from the surface to the bottom of the world. */
+    /** A straight vertical line of TNT through the target, all going off at once. */
     private void stab(Player player, Block target) {
         World world = target.getWorld();
-        Location surface = target.getLocation().add(0.5, 1, 0.5);
-        Location top = surface.clone().add(0, getConfig().getDouble("drop-height"), 0);
-        int ticks = fallTicks(top.getY() - surface.getY());
-
-        for (int i = 0; i < 8; i++) tnt(player, top, new Vector(), ticks);
-
-        Bukkit.getScheduler().runTaskLater(this, () -> {
-            for (double y = surface.getY() - 1; y > world.getMinHeight(); y -= 2) {
-                Location at = new Location(world, surface.getX(), y, surface.getZ());
-                tnt(player, at, new Vector(), 1);
-            }
-        }, ticks);
+        double x = target.getX() + 0.5, z = target.getZ() + 0.5;
+        double highest = target.getY() + 1 + getConfig().getInt("stab.above-target", 5);
+        double gap = Math.max(0.5, getConfig().getDouble("stab.tnt-gap", 1));
+        for (double y = highest; y >= world.getMinHeight(); y -= gap) {
+            tnt(player, new Location(world, x, y, z), new Vector(), 1);
+        }
     }
 }
