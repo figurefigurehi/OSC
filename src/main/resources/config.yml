@@ -1,0 +1,9 @@
+# how many blocks above the target the TNT appears
+drop-height: 65
+# how far you can aim
+range: 250
+nuke:
+  rings: 9
+  ring-gap: 1     # blocks between rings
+  tnt-gap: 1    # blocks between TNT on a ring
+  centre-tnt: 30
