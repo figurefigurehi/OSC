@@ -16,6 +16,7 @@ import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -29,12 +30,14 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, BukkitRunnable> casts = new HashMap<>();
     private NamespacedKey idKey;
     private NamespacedKey shotKey;
+    private NamespacedKey laserKey;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         idKey = new NamespacedKey(this, "rod_id");
         shotKey = new NamespacedKey(this, "shot");
+        laserKey = new NamespacedKey(this, "laser_owner");
         getServer().getPluginManager().registerEvents(this, this);
     }
 
@@ -122,6 +125,7 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         Material under = block.getRelative(0, -1, 0).getType();
         if (under == Material.WHITE_CONCRETE) return "nuke";
         if (under == Material.BLACK_CONCRETE) return "stab";
+        if (under == Material.RED_CONCRETE) return "laser";
         return null;
     }
 
@@ -155,6 +159,10 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
 
     /** Returns false if there was nothing to aim at, so the charge is kept. */
     private boolean fire(Player player, String shot) {
+        if (shot.equals("laser")) {
+            laser(player); // goes where you face, so it needs no target block
+            return true;
+        }
         Block target = player.getTargetBlockExact(getConfig().getInt("range"), FluidCollisionMode.SOURCE_ONLY);
         if (target == null) return false;
         if (shot.equals("stab")) stab(player, target);
@@ -220,5 +228,41 @@ public class OrbitalPlugin extends JavaPlugin implements Listener {
         for (double y = highest; y >= world.getMinHeight(); y -= gap) {
             tnt(player, new Location(world, x, y, z), new Vector(), 1);
         }
+    }
+
+    /** A stab shot turned on its side, starting a little way in front of the shooter. */
+    private void laser(Player player) {
+        Location from = player.getLocation().add(0, 1, 0);
+        Vector direction = from.getDirection();
+        // flat by default; follow-look lets it aim up and down too
+        if (!getConfig().getBoolean("laser.follow-look", false)) {
+            double yaw = Math.toRadians(from.getYaw());
+            direction = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        }
+        double start = getConfig().getDouble("laser.start-distance", 8);
+        double length = getConfig().getDouble("laser.length", 60);
+        double gap = Math.max(0.5, getConfig().getDouble("laser.tnt-gap", 1));
+        String owner = player.getUniqueId().toString();
+        for (double d = start; d <= start + length; d += gap) {
+            Location at = from.clone().add(direction.clone().multiply(d));
+            at.getWorld().spawn(at, TNTPrimed.class, t -> {
+                t.setSource(player);
+                t.setVelocity(new Vector());
+                t.setGravity(false);
+                t.setFuseTicks(1);
+                t.getPersistentDataContainer().set(laserKey, PersistentDataType.STRING, owner);
+            });
+        }
+    }
+
+    /** Caps what your own laser can do to you. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLaserDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof TNTPrimed tnt) || !(event.getEntity() instanceof Player player)) return;
+        String owner = tnt.getPersistentDataContainer().get(laserKey, PersistentDataType.STRING);
+        if (!player.getUniqueId().toString().equals(owner)) return;
+        double most = getConfig().getDouble("laser.self-damage", 1); // 1 = half a heart
+        if (most <= 0) event.setCancelled(true);
+        else if (event.getDamage() > most) event.setDamage(most);
     }
 }
