@@ -1,10 +1,16 @@
 # how many blocks above the target the nuke appears
-drop-height: 65
+drop-height: 45
 # how far you can aim
 range: 250
 nuke:
-  rings: 9
+  rings: 10
   ring-gap: 5     # blocks between rings (outer radius = rings x gap)
 stab:
   above-target: 20 # how far the line sticks up above the block you aimed at
   tnt-gap: 1      # blocks between TNT in the line
+laser:
+  length: 50         # how long the line of TNT is
+  start-distance: 2   # how far in front of you it begins
+  tnt-gap: 1          # blocks between TNT
+  self-damage: 1      # most it can hurt the shooter: 1 = half a heart, 0 = none
+  follow-look: false  # true = also aim up and down, false = always flat
